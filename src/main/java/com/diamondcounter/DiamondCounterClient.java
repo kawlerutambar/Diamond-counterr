@@ -155,7 +155,7 @@ public class DiamondCounterClient implements ClientModInitializer {
                     g.pose().translate((float) x, (float) y);
                     g.pose().scale(sc, sc);
                     g.fill(0, 0, w, PANEL_H, BACKGROUNDS[bg]);
-                    g.drawString(font, text, 4, 4, color, true);
+                    g.text(font, text, 4, 4, color, true);
                     int barW = w - 8;
                     int filled = (int) (barW * Math.min(1.0, (double) count / GOAL));
                     g.fill(4, 18, 4 + barW, 24, 0xFF333333);
