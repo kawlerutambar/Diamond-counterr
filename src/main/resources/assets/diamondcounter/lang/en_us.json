@@ -1,0 +1,13 @@
+{
+  "key.diamondcounter.toggle": "Show/Hide Diamond Counter",
+  "key.diamondcounter.cycle": "Next Counter Position",
+  "key.diamondcounter.up": "Nudge Counter Up",
+  "key.diamondcounter.down": "Nudge Counter Down",
+  "key.diamondcounter.left": "Nudge Counter Left",
+  "key.diamondcounter.right": "Nudge Counter Right",
+  "key.diamondcounter.bigger": "Make Counter Bigger",
+  "key.diamondcounter.smaller": "Make Counter Smaller",
+  "key.diamondcounter.color": "Next Counter Color",
+  "key.diamondcounter.background": "Next Counter Background",
+  "key.category.diamondcounter.main": "Diamond Counter"
+}
