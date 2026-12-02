@@ -33,6 +33,7 @@ import java.util.Set;
  *   O = open Stats Hub     K = show/hide     L = next spot     Arrow keys = nudge
  *   Page Up / Page Down = bigger / smaller   C = text color    B = background
  *   R = refresh now        M = ignore dropped items (for "picked up" stats)
+ *   G = progress bar on/off     P = percentage on/off
  * Everything is saved automatically in config/diamondcounter.txt.
  */
 public class DiamondCounterClient implements ClientModInitializer {
@@ -58,8 +59,11 @@ public class DiamondCounterClient implements ClientModInitializer {
     // true  = for "picked up" stats, also subtract "dropped" so drop + re-pickup adds nothing.
     private static boolean subtractDropped = false;
     private static boolean forceRefresh = true;
+    private static boolean showBar = true;        // progress bar under each stat
+    private static boolean showPercent = false;   // "(13.9%)" after the numbers
     private static KeyMapping toggleKey, cycleKey, upKey, downKey, leftKey, rightKey,
-            biggerKey, smallerKey, colorKey, bgKey, refreshKey, modeKey, menuKey;
+            biggerKey, smallerKey, colorKey, bgKey, refreshKey, modeKey, menuKey,
+            barKey, percentKey;
 
     // Own group in Options > Controls, like other mods
     private static final KeyMapping.Category CATEGORY =
@@ -116,6 +120,11 @@ public class DiamondCounterClient implements ClientModInitializer {
         return subtractDropped ? "Ignore dropped" : "Match Minecraft";
     }
 
+    public static boolean barOn() { return showBar; }
+    public static boolean percentOn() { return showPercent; }
+    public static void toggleBar() { showBar = !showBar; save(); }
+    public static void togglePercent() { showPercent = !showPercent; save(); }
+
     public static void toggleMode() {
         subtractDropped = !subtractDropped;
         forceRefresh = true;
@@ -162,6 +171,8 @@ public class DiamondCounterClient implements ClientModInitializer {
                         case "accent" -> accent = Math.floorMod(Integer.parseInt(v), ACCENTS.length);
                         case "background" -> bg = Math.floorMod(Integer.parseInt(v), BACKGROUNDS.length);
                         case "subtractDropped" -> subtractDropped = Integer.parseInt(v) == 1;
+                        case "showBar" -> showBar = Integer.parseInt(v) == 1;
+                        case "showPercent" -> showPercent = Integer.parseInt(v) == 1;
                         case "trackersSet" -> seenTrackers = true;
                         case "tracker" -> {
                             String[] p = v.split(";");
@@ -182,7 +193,8 @@ public class DiamondCounterClient implements ClientModInitializer {
             List<String> lines = new ArrayList<>(List.of(
                     "preset=" + preset, "offsetX=" + offX, "offsetY=" + offY,
                     "scale=" + scalePct, "accent=" + accent, "background=" + bg,
-                    "subtractDropped=" + (subtractDropped ? 1 : 0), "trackersSet=1"));
+                    "subtractDropped=" + (subtractDropped ? 1 : 0), "trackersSet=1",
+                    "showBar=" + (showBar ? 1 : 0), "showPercent=" + (showPercent ? 1 : 0)));
             for (Tracker t : trackers) lines.add("tracker=" + t.type() + ";" + t.value() + ";" + t.goal());
             Files.write(cfg(), lines);
         } catch (Exception ignored) { }
@@ -206,6 +218,8 @@ public class DiamondCounterClient implements ClientModInitializer {
         refreshKey = key("refresh", GLFW.GLFW_KEY_R);
         modeKey = key("mode", GLFW.GLFW_KEY_M);
         menuKey = key("menu", GLFW.GLFW_KEY_O);
+        barKey = key("bar", GLFW.GLFW_KEY_G);
+        percentKey = key("percent", GLFW.GLFW_KEY_P);
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             while (menuKey.consumeClick()) mc.gui.setScreen(new StatsHubScreen(null));
@@ -213,6 +227,8 @@ public class DiamondCounterClient implements ClientModInitializer {
             while (cycleKey.consumeClick()) { preset = (preset + 1) % PRESETS; offX = 0; offY = 0; dirty = true; }
             while (refreshKey.consumeClick()) forceRefresh = true;
             while (modeKey.consumeClick()) toggleMode();
+            while (barKey.consumeClick()) toggleBar();
+            while (percentKey.consumeClick()) togglePercent();
             while (colorKey.consumeClick()) { accent = (accent + 1) % ACCENTS.length; dirty = true; }
             while (bgKey.consumeClick()) { bg = (bg + 1) % BACKGROUNDS.length; dirty = true; }
 
@@ -262,11 +278,14 @@ public class DiamondCounterClient implements ClientModInitializer {
                     for (int i = 0; i < n; i++) {
                         Tracker t = trackers.get(i);
                         long c = i < counts.length ? counts[i] : 0;
-                        texts[i] = String.format("%s: %,d / %,d", pretty(t.value()), c, t.goal());
+                        String pct = showPercent
+                                ? String.format("  (%.1f%%)", Math.min(100.0, 100.0 * c / Math.max(1, t.goal()))) : "";
+                        texts[i] = String.format("%s: %,d / %,d", pretty(t.value()), c, t.goal()) + pct;
                         w = Math.max(w, font.width(texts[i]));
                     }
                     w += 8;
-                    int footerY = 4 + n * ROW_H - 3;
+                    int rowH = showBar ? ROW_H : 14;
+                    int footerY = 4 + n * rowH - 3;
                     int h = footerY + 12;
 
                     int sw = mc.getWindow().getGuiScaledWidth(), sh = mc.getWindow().getGuiScaledHeight();
@@ -292,13 +311,15 @@ public class DiamondCounterClient implements ClientModInitializer {
                     g.fill(0, 0, w, h, BACKGROUNDS[bg]);
                     int barW = w - 8;
                     for (int i = 0; i < n; i++) {
-                        int top = 4 + i * ROW_H;
+                        int top = 4 + i * rowH;
                         long c = i < counts.length ? counts[i] : 0;
                         long goal = Math.max(1, trackers.get(i).goal());
                         g.text(font, texts[i], 4, top, color, true);
-                        int filled = (int) (barW * Math.min(1.0, (double) c / goal));
-                        g.fill(4, top + 13, 4 + barW, top + 19, 0xFF333333);
-                        g.fill(4, top + 13, 4 + filled, top + 19, color);
+                        if (showBar) {
+                            int filled = (int) (barW * Math.min(1.0, (double) c / goal));
+                            g.fill(4, top + 13, 4 + barW, top + 19, 0xFF333333);
+                            g.fill(4, top + 13, 4 + filled, top + 19, color);
+                        }
                     }
                     g.text(font, "Mode: " + modeName(), 4, footerY, 0xFFAAAAAA, true);
                     g.pose().popMatrix();

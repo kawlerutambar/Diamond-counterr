@@ -74,6 +74,17 @@ public class StatsHubScreen extends Screen {
                 this.rebuildWidgets();
             }).bounds(rightX, 90 + i * 22, rightW, 20).build());
         }
+        int half = (rightW - 4) / 2;
+        this.addRenderableWidget(Button.builder(
+                Component.literal("Bar: " + (DiamondCounterClient.barOn() ? "ON" : "OFF")), b -> {
+                    DiamondCounterClient.toggleBar();
+                    b.setMessage(Component.literal("Bar: " + (DiamondCounterClient.barOn() ? "ON" : "OFF")));
+                }).bounds(rightX, this.height - 76, half, 20).build());
+        this.addRenderableWidget(Button.builder(
+                Component.literal("Percent: " + (DiamondCounterClient.percentOn() ? "ON" : "OFF")), b -> {
+                    DiamondCounterClient.togglePercent();
+                    b.setMessage(Component.literal("Percent: " + (DiamondCounterClient.percentOn() ? "ON" : "OFF")));
+                }).bounds(rightX + half + 4, this.height - 76, half, 20).build());
         this.addRenderableWidget(Button.builder(
                 Component.literal("Counting: " + DiamondCounterClient.modeName()), b -> {
                     DiamondCounterClient.toggleMode();
