@@ -2,9 +2,19 @@
   "schemaVersion": 1,
   "id": "diamondcounter",
   "version": "${version}",
-  "name": "Diamond Counter",
-  "description": "Live on-screen diamond counter for challenges. Read-only, no cheats.",
+  "name": "Stats Hub",
+  "description": "Show any Minecraft stat on screen with a live progress bar and your own goal. Client-side, read-only, no cheats.",
   "environment": "client",
-  "entrypoints": { "client": ["com.diamondcounter.DiamondCounterClient"] },
-  "depends": { "fabricloader": ">=0.19.1", "minecraft": "~26.2", "java": ">=25", "fabric-api": "*" }
+  "entrypoints": {
+    "client": [
+      "com.diamondcounter.DiamondCounterClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "~26.2",
+    "java": ">=25",
+    "fabric-api": "*"
+  },
+  "license": "MIT"
 }
