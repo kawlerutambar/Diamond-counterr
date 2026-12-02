@@ -9,43 +9,57 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.stats.Stat;
+import net.minecraft.stats.StatType;
 import net.minecraft.stats.Stats;
-import net.minecraft.world.item.Items;
+import net.minecraft.world.item.Item;
 import org.lwjgl.glfw.GLFW;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
- * Read-only HUD. Counts diamonds = (picked up - dropped), using the vanilla stats
- * the world already saves. Nothing is sent to the server; gameplay is never changed.
+ * Read-only stats HUD. It only reads the stats Minecraft already saves in the world
+ * and never changes gameplay. Open the Stats Hub menu (default key O) to choose which
+ * stats to show and set a goal for each one.
  *
- * Keys (changeable in Options > Controls):
- *   K = show/hide     L = jump to next spot (resets fine-tuning)
- *   Arrow keys = nudge the counter (hold to keep moving)
- *   Page Up / Page Down = bigger / smaller box (hold)
- *   C = next text+bar color     B = next box background
+ * Keys (changeable in Options > Controls > Diamond Counter):
+ *   O = open Stats Hub     K = show/hide     L = next spot     Arrow keys = nudge
+ *   Page Up / Page Down = bigger / smaller   C = text color    B = background
+ *   R = refresh now        M = ignore dropped items (for "picked up" stats)
  * Everything is saved automatically in config/diamondcounter.txt.
  */
 public class DiamondCounterClient implements ClientModInitializer {
-    private static final long GOAL = 1_000_000L;
+    public record Tracker(String type, String value, long goal) { }
+
     // 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right, 4 top-center, 5 bottom-center
     private static final int PRESETS = 6;
-    private static final int PANEL_H = 30, MARGIN = 6, BOTTOM_CLEAR = 40; // keep clear of hotbar
+    private static final int MARGIN = 6, BOTTOM_CLEAR = 40, ROW_H = 24;
+    public static final int MAX_TRACKERS = 6;
 
     private static final int[] ACCENTS = { 0xFF55FFFF, 0xFF55FF55, 0xFFFFAA00, 0xFFFF5555, 0xFFFF55FF, 0xFFFFFFFF };
     // black, dark blue, dark green, dark red, solid black, no background
     private static final int[] BACKGROUNDS = { 0xAA000000, 0xAA101040, 0xAA0B3010, 0xAA401010, 0xFF000000, 0x00000000 };
 
+    public static final List<Tracker> trackers = new ArrayList<>();
+    private static long[] counts = new long[0];
+
     private static boolean visible = true;
     private static int scalePct = 100, accent = 0, bg = 0;
-    private static long count = 0;
     private static int preset = 0, offX = 0, offY = 0;
     private static boolean dirty = false;
+    // false = match Minecraft's own stat exactly.
+    // true  = for "picked up" stats, also subtract "dropped" so drop + re-pickup adds nothing.
+    private static boolean subtractDropped = false;
+    private static boolean forceRefresh = true;
     private static KeyMapping toggleKey, cycleKey, upKey, downKey, leftKey, rightKey,
-            biggerKey, smallerKey, colorKey, bgKey;
+            biggerKey, smallerKey, colorKey, bgKey, refreshKey, modeKey, menuKey;
 
     // Own group in Options > Controls, like other mods
     private static final KeyMapping.Category CATEGORY =
@@ -58,31 +72,113 @@ public class DiamondCounterClient implements ClientModInitializer {
 
     private static Path cfg() { return FabricLoader.getInstance().getConfigDir().resolve("diamondcounter.txt"); }
 
-    private static void load() {
-        try {
-            for (String line : Files.readAllLines(cfg())) {
-                String[] p = line.split("=");
-                if (p.length != 2) continue;
-                int v = Integer.parseInt(p[1].trim());
-                switch (p[0].trim()) {
-                    case "preset" -> preset = Math.floorMod(v, PRESETS);
-                    case "offsetX" -> offX = v;
-                    case "offsetY" -> offY = v;
-                    case "scale" -> scalePct = Math.max(50, Math.min(300, v));
-                    case "accent" -> accent = Math.floorMod(v, ACCENTS.length);
-                    case "background" -> bg = Math.floorMod(v, BACKGROUNDS.length);
-                    default -> { }
-                }
-            }
-        } catch (Exception ignored) { /* first run: defaults */ }
+    // ---------- stat helpers ----------
+
+    public static String pretty(String id) {
+        String p = id.contains(":") ? id.substring(id.indexOf(':') + 1) : id;
+        return p.replace('_', ' ').replace('/', ' ');
     }
 
-    private static void save() {
+    public static String label(String type, String value) {
+        return pretty(value) + " (" + pretty(type) + ")";
+    }
+
+    /** Every stat Minecraft knows: {typeId, valueId, readable label}. */
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    public static List<String[]> allStats() {
+        List<String[]> out = new ArrayList<>();
+        for (StatType<?> st : BuiltInRegistries.STAT_TYPE) {
+            Identifier tid = BuiltInRegistries.STAT_TYPE.getKey(st);
+            Registry reg = st.getRegistry();
+            for (Identifier vid : (Set<Identifier>) reg.keySet()) {
+                out.add(new String[] { tid.toString(), vid.toString(), label(tid.toString(), vid.toString()) });
+            }
+        }
+        return out;
+    }
+
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    private static Stat<?> resolve(String type, String value) {
         try {
-            Files.write(cfg(), List.of("preset=" + preset, "offsetX=" + offX, "offsetY=" + offY,
-                    "scale=" + scalePct, "accent=" + accent, "background=" + bg));
+            Identifier tid = Identifier.parse(type);
+            if (!BuiltInRegistries.STAT_TYPE.containsKey(tid)) return null;
+            StatType st = BuiltInRegistries.STAT_TYPE.getValue(tid);
+            Identifier vid = Identifier.parse(value);
+            Registry reg = st.getRegistry();
+            if (!reg.containsKey(vid)) return null;
+            return st.get(reg.getValue(vid));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    public static void setTracker(String type, String value, long goal) {
+        for (int i = 0; i < trackers.size(); i++) {
+            Tracker t = trackers.get(i);
+            if (t.type().equals(type) && t.value().equals(value)) {
+                trackers.set(i, new Tracker(type, value, goal));
+                save();
+                forceRefresh = true;
+                return;
+            }
+        }
+        if (trackers.size() >= MAX_TRACKERS) trackers.remove(0);
+        trackers.add(new Tracker(type, value, goal));
+        save();
+        forceRefresh = true;
+    }
+
+    public static void removeTracker(int index) {
+        if (index >= 0 && index < trackers.size()) trackers.remove(index);
+        save();
+        forceRefresh = true;
+    }
+
+    // ---------- saving ----------
+
+    private static void load() {
+        boolean seenTrackers = false;
+        try {
+            for (String line : Files.readAllLines(cfg())) {
+                int eq = line.indexOf('=');
+                if (eq < 0) continue;
+                String k = line.substring(0, eq).trim(), v = line.substring(eq + 1).trim();
+                try {
+                    switch (k) {
+                        case "preset" -> preset = Math.floorMod(Integer.parseInt(v), PRESETS);
+                        case "offsetX" -> offX = Integer.parseInt(v);
+                        case "offsetY" -> offY = Integer.parseInt(v);
+                        case "scale" -> scalePct = Math.max(50, Math.min(300, Integer.parseInt(v)));
+                        case "accent" -> accent = Math.floorMod(Integer.parseInt(v), ACCENTS.length);
+                        case "background" -> bg = Math.floorMod(Integer.parseInt(v), BACKGROUNDS.length);
+                        case "subtractDropped" -> subtractDropped = Integer.parseInt(v) == 1;
+                        case "trackersSet" -> seenTrackers = true;
+                        case "tracker" -> {
+                            String[] p = v.split(";");
+                            if (p.length == 3) trackers.add(new Tracker(p[0], p[1], Long.parseLong(p[2])));
+                        }
+                        default -> { }
+                    }
+                } catch (Exception ignored) { /* skip a bad line */ }
+            }
+        } catch (Exception ignored) { /* first run: defaults */ }
+        if (!seenTrackers && trackers.isEmpty()) {
+            trackers.add(new Tracker("minecraft:picked_up", "minecraft:diamond", 1_000_000L));
+        }
+    }
+
+    public static void save() {
+        try {
+            List<String> lines = new ArrayList<>(List.of(
+                    "preset=" + preset, "offsetX=" + offX, "offsetY=" + offY,
+                    "scale=" + scalePct, "accent=" + accent, "background=" + bg,
+                    "subtractDropped=" + (subtractDropped ? 1 : 0), "trackersSet=1"));
+            for (Tracker t : trackers) lines.add("tracker=" + t.type() + ";" + t.value() + ";" + t.goal());
+            Files.write(cfg(), lines);
         } catch (Exception ignored) { }
     }
+
+    // ---------- main ----------
 
     @Override
     public void onInitializeClient() {
@@ -97,11 +193,16 @@ public class DiamondCounterClient implements ClientModInitializer {
         smallerKey = key("smaller", GLFW.GLFW_KEY_PAGE_DOWN);
         colorKey = key("color", GLFW.GLFW_KEY_C);
         bgKey = key("background", GLFW.GLFW_KEY_B);
+        refreshKey = key("refresh", GLFW.GLFW_KEY_R);
+        modeKey = key("mode", GLFW.GLFW_KEY_M);
+        menuKey = key("menu", GLFW.GLFW_KEY_O);
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            while (menuKey.consumeClick()) mc.gui.setScreen(new StatsHubScreen(null));
             while (toggleKey.consumeClick()) visible = !visible;
             while (cycleKey.consumeClick()) { preset = (preset + 1) % PRESETS; offX = 0; offY = 0; dirty = true; }
-
+            while (refreshKey.consumeClick()) forceRefresh = true;
+            while (modeKey.consumeClick()) { subtractDropped = !subtractDropped; forceRefresh = true; dirty = true; }
             while (colorKey.consumeClick()) { accent = (accent + 1) % ACCENTS.length; dirty = true; }
             while (bgKey.consumeClick()) { bg = (bg + 1) % BACKGROUNDS.length; dirty = true; }
 
@@ -115,28 +216,51 @@ public class DiamondCounterClient implements ClientModInitializer {
             if (moving) dirty = true;
             else if (dirty) { save(); dirty = false; } // save once movement stops
 
-            if (mc.player == null || mc.level == null || mc.level.getGameTime() % 20 != 0) return;
+            if (mc.player == null || mc.level == null) return;
+            if (!forceRefresh && mc.level.getGameTime() % 20 != 0) return;
+            forceRefresh = false;
             var server = mc.getSingleplayerServer();
             if (server == null) return;
             var sp = server.getPlayerList().getPlayer(mc.player.getUUID());
             if (sp == null) return;
             var stats = sp.getStats();
-            long net = (long) stats.getValue(Stats.ITEM_PICKED_UP.get(Items.DIAMOND))
-                     - stats.getValue(Stats.ITEM_DROPPED.get(Items.DIAMOND));
-            count = Math.max(0, net);
+            long[] fresh = new long[trackers.size()];
+            for (int i = 0; i < fresh.length; i++) {
+                Tracker t = trackers.get(i);
+                Stat<?> st = resolve(t.type(), t.value());
+                long v = st == null ? 0 : stats.getValue(st);
+                if (subtractDropped && t.type().equals("minecraft:picked_up")) {
+                    try {
+                        Item item = BuiltInRegistries.ITEM.getValue(Identifier.parse(t.value()));
+                        v -= stats.getValue(Stats.ITEM_DROPPED.get(item));
+                    } catch (Exception ignored) { }
+                }
+                fresh[i] = Math.max(0, v);
+            }
+            counts = fresh;
         });
 
         HudElementRegistry.attachElementAfter(VanillaHudElements.CHAT,
                 Identifier.fromNamespaceAndPath("diamondcounter", "hud"),
                 (g, delta) -> {
-                    if (!visible) return;
+                    if (!visible || trackers.isEmpty()) return;
                     var mc = Minecraft.getInstance();
                     var font = mc.font;
+                    int n = trackers.size();
+                    String[] texts = new String[n];
+                    int w = 140;
+                    for (int i = 0; i < n; i++) {
+                        Tracker t = trackers.get(i);
+                        long c = i < counts.length ? counts[i] : 0;
+                        texts[i] = String.format("%s: %,d / %,d", pretty(t.value()), c, t.goal());
+                        w = Math.max(w, font.width(texts[i]));
+                    }
+                    w += 8;
+                    int h = 4 + n * ROW_H;
+
                     int sw = mc.getWindow().getGuiScaledWidth(), sh = mc.getWindow().getGuiScaledHeight();
-                    String text = String.format("Diamonds: %,d / %,d", count, GOAL);
-                    int w = Math.max(font.width(text), 140) + 8;
                     float sc = scalePct / 100f;
-                    int bw = Math.round(w * sc), bh = Math.round(PANEL_H * sc);
+                    int bw = Math.round(w * sc), bh = Math.round(h * sc);
 
                     int x = switch (preset) {
                         case 1, 3 -> sw - bw - MARGIN;
@@ -154,12 +278,17 @@ public class DiamondCounterClient implements ClientModInitializer {
                     g.pose().pushMatrix();
                     g.pose().translate((float) x, (float) y);
                     g.pose().scale(sc, sc);
-                    g.fill(0, 0, w, PANEL_H, BACKGROUNDS[bg]);
-                    g.text(font, text, 4, 4, color, true);
+                    g.fill(0, 0, w, h, BACKGROUNDS[bg]);
                     int barW = w - 8;
-                    int filled = (int) (barW * Math.min(1.0, (double) count / GOAL));
-                    g.fill(4, 18, 4 + barW, 24, 0xFF333333);
-                    g.fill(4, 18, 4 + filled, 24, color);
+                    for (int i = 0; i < n; i++) {
+                        int top = 4 + i * ROW_H;
+                        long c = i < counts.length ? counts[i] : 0;
+                        long goal = Math.max(1, trackers.get(i).goal());
+                        g.text(font, texts[i], 4, top, color, true);
+                        int filled = (int) (barW * Math.min(1.0, (double) c / goal));
+                        g.fill(4, top + 13, 4 + barW, top + 19, 0xFF333333);
+                        g.fill(4, top + 13, 4 + filled, top + 19, color);
+                    }
                     g.pose().popMatrix();
                 });
     }
