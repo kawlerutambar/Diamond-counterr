@@ -112,6 +112,16 @@ public class DiamondCounterClient implements ClientModInitializer {
         }
     }
 
+    public static String modeName() {
+        return subtractDropped ? "Ignore dropped" : "Match Minecraft";
+    }
+
+    public static void toggleMode() {
+        subtractDropped = !subtractDropped;
+        forceRefresh = true;
+        save();
+    }
+
     public static void setTracker(String type, String value, long goal) {
         for (int i = 0; i < trackers.size(); i++) {
             Tracker t = trackers.get(i);
@@ -202,7 +212,7 @@ public class DiamondCounterClient implements ClientModInitializer {
             while (toggleKey.consumeClick()) visible = !visible;
             while (cycleKey.consumeClick()) { preset = (preset + 1) % PRESETS; offX = 0; offY = 0; dirty = true; }
             while (refreshKey.consumeClick()) forceRefresh = true;
-            while (modeKey.consumeClick()) { subtractDropped = !subtractDropped; forceRefresh = true; dirty = true; }
+            while (modeKey.consumeClick()) toggleMode();
             while (colorKey.consumeClick()) { accent = (accent + 1) % ACCENTS.length; dirty = true; }
             while (bgKey.consumeClick()) { bg = (bg + 1) % BACKGROUNDS.length; dirty = true; }
 
@@ -256,7 +266,8 @@ public class DiamondCounterClient implements ClientModInitializer {
                         w = Math.max(w, font.width(texts[i]));
                     }
                     w += 8;
-                    int h = 4 + n * ROW_H;
+                    int footerY = 4 + n * ROW_H - 3;
+                    int h = footerY + 12;
 
                     int sw = mc.getWindow().getGuiScaledWidth(), sh = mc.getWindow().getGuiScaledHeight();
                     float sc = scalePct / 100f;
@@ -289,6 +300,7 @@ public class DiamondCounterClient implements ClientModInitializer {
                         g.fill(4, top + 13, 4 + barW, top + 19, 0xFF333333);
                         g.fill(4, top + 13, 4 + filled, top + 19, color);
                     }
+                    g.text(font, "Mode: " + modeName(), 4, footerY, 0xFFAAAAAA, true);
                     g.pose().popMatrix();
                 });
     }

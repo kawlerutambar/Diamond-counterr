@@ -74,6 +74,11 @@ public class StatsHubScreen extends Screen {
                 this.rebuildWidgets();
             }).bounds(rightX, 90 + i * 22, rightW, 20).build());
         }
+        this.addRenderableWidget(Button.builder(
+                Component.literal("Counting: " + DiamondCounterClient.modeName()), b -> {
+                    DiamondCounterClient.toggleMode();
+                    b.setMessage(Component.literal("Counting: " + DiamondCounterClient.modeName()));
+                }).bounds(rightX, this.height - 52, rightW, 20).build());
         this.addRenderableWidget(Button.builder(Component.literal("Done"), b -> this.onClose())
                 .bounds(rightX, this.height - 28, rightW, 20).build());
 
