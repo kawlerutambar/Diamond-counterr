@@ -12,5 +12,7 @@
   "key.category.diamondcounter.main": "Stats Hub",
   "key.diamondcounter.refresh": "Refresh Counter Now",
   "key.diamondcounter.mode": "Counting Mode",
-  "key.diamondcounter.menu": "Open Stats Hub Menu"
+  "key.diamondcounter.menu": "Open Stats Hub Menu",
+  "key.diamondcounter.bar": "Toggle Progress Bar",
+  "key.diamondcounter.percent": "Toggle Percentage"
 }
