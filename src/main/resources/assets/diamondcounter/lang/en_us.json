@@ -14,5 +14,8 @@
   "key.diamondcounter.mode": "Counting Mode",
   "key.diamondcounter.menu": "Open Stats Hub Menu",
   "key.diamondcounter.bar": "Toggle Progress Bar",
-  "key.diamondcounter.percent": "Toggle Percentage"
+  "key.diamondcounter.percent": "Toggle Percentage",
+  "key.diamondcounter.short": "Toggle Short Numbers (1M)",
+  "key.diamondcounter.icons": "Toggle Item Icons",
+  "key.diamondcounter.modeline": "Toggle Mode Text"
 }
