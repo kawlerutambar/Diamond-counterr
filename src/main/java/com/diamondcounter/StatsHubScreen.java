@@ -74,7 +74,22 @@ public class StatsHubScreen extends Screen {
                 this.rebuildWidgets();
             }).bounds(rightX, 90 + i * 22, rightW, 20).build());
         }
+        this.addRenderableWidget(Button.builder(
+                Component.literal("Numbers: " + (DiamondCounterClient.shortOn() ? "Short (1M)" : "Full (1,000,000)")), b -> {
+                    DiamondCounterClient.toggleShort();
+                    b.setMessage(Component.literal("Numbers: " + (DiamondCounterClient.shortOn() ? "Short (1M)" : "Full (1,000,000)")));
+                }).bounds(rightX, this.height - 100, rightW, 20).build());
         int half = (rightW - 4) / 2;
+        this.addRenderableWidget(Button.builder(
+                Component.literal("Icons: " + (DiamondCounterClient.iconsOn() ? "ON" : "OFF")), b -> {
+                    DiamondCounterClient.toggleIcons();
+                    b.setMessage(Component.literal("Icons: " + (DiamondCounterClient.iconsOn() ? "ON" : "OFF")));
+                }).bounds(rightX, this.height - 124, half, 20).build());
+        this.addRenderableWidget(Button.builder(
+                Component.literal("Mode text: " + (DiamondCounterClient.modeLineOn() ? "ON" : "OFF")), b -> {
+                    DiamondCounterClient.toggleModeLine();
+                    b.setMessage(Component.literal("Mode text: " + (DiamondCounterClient.modeLineOn() ? "ON" : "OFF")));
+                }).bounds(rightX + half + 4, this.height - 124, half, 20).build());
         this.addRenderableWidget(Button.builder(
                 Component.literal("Bar: " + (DiamondCounterClient.barOn() ? "ON" : "OFF")), b -> {
                     DiamondCounterClient.toggleBar();
