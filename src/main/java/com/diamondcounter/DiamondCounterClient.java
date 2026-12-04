@@ -75,8 +75,6 @@ public class DiamondCounterClient implements ClientModInitializer {
     private static boolean showPercent = false;
     private static boolean showIcons = true;      // item picture next to each stat
     private static boolean showModeLine = true;   // "Mode: ..." line at the bottom of the box
-    private static String toastText = null;       // small pop-up message
-    private static long toastUntil = 0;
     private static boolean shortNums = false;     // 1M instead of 1,000,000   // "(13.9%)" after the numbers
     private static KeyMapping toggleKey, cycleKey, upKey, downKey, leftKey, rightKey,
             biggerKey, smallerKey, colorKey, bgKey, refreshKey, modeKey, menuKey,
@@ -143,32 +141,13 @@ public class DiamondCounterClient implements ClientModInitializer {
     public static boolean iconsOn() { return showIcons; }
     public static boolean modeLineOn() { return showModeLine; }
 
-    /** Shows a small message at the top of the screen for a couple of seconds. */
-    public static void toast(String text) {
-        toastText = text;
-        toastUntil = System.currentTimeMillis() + 2500;
-    }
-
-    private static void drawToast(GuiGraphicsExtractor g) {
-        if (toastText == null || System.currentTimeMillis() > toastUntil) return;
-        var mc = Minecraft.getInstance();
-        int sw = mc.getWindow().getGuiScaledWidth();
-        int tw = mc.font.width(toastText) + 12;
-        int tx = (sw - tw) / 2;
-        g.fill(tx, 22, tx + tw, 38, 0xCC000000);
-        g.text(mc.font, toastText, tx + 6, 26, 0xFFFFFFFF, true);
-    }
-
-    private static String onOff(boolean b) { return b ? "ON" : "OFF"; }
-
     public static void toggleShort() {
         shortNums = !shortNums;
         save();
-        toast("Numbers: " + (shortNums ? "Short (1M)" : "Full (1,000,000)"));
     }
 
-    public static void toggleIcons() { showIcons = !showIcons; save(); toast("Item icons: " + onOff(showIcons)); }
-    public static void toggleModeLine() { showModeLine = !showModeLine; save(); toast("Mode text: " + onOff(showModeLine)); }
+    public static void toggleIcons() { showIcons = !showIcons; save(); }
+    public static void toggleModeLine() { showModeLine = !showModeLine; save(); }
 
     // ---- item pictures ----
     private static final Map<String, ItemStack> ICONS = new HashMap<>();
@@ -238,14 +217,13 @@ public class DiamondCounterClient implements ClientModInitializer {
         return t + suf;
     }
 
-    public static void toggleBar() { showBar = !showBar; save(); toast("Progress bar: " + onOff(showBar)); }
-    public static void togglePercent() { showPercent = !showPercent; save(); toast("Percentage: " + onOff(showPercent)); }
+    public static void toggleBar() { showBar = !showBar; save(); }
+    public static void togglePercent() { showPercent = !showPercent; save(); }
 
     public static void toggleMode() {
         subtractDropped = !subtractDropped;
         forceRefresh = true;
         save();
-        toast("Counting mode changed: " + (subtractDropped ? "Ignore dropped items" : "Match Minecraft stats"));
     }
 
     public static void setTracker(String type, String value, long goal) {
@@ -424,7 +402,6 @@ public class DiamondCounterClient implements ClientModInitializer {
         HudElementRegistry.attachElementAfter(VanillaHudElements.CHAT,
                 Identifier.fromNamespaceAndPath("diamondcounter", "hud"),
                 (g, delta) -> {
-                    drawToast(g);
                     if (!visible) return;
                     var mc = Minecraft.getInstance();
                     var font = mc.font;
