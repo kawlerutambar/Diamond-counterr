@@ -21,7 +21,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.storage.LevelResource;
-import org.lwjgl.glfw.GLFW;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -86,7 +85,7 @@ public class DiamondCounterClient implements ClientModInitializer {
 
     private static KeyMapping key(String name, int glfw) {
         return KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.diamondcounter." + name, InputConstants.Type.KEYSYM, glfw, CATEGORY));
+                "key.diamondcounter." + name, InputConstants.Type.KEYBOARD, glfw, CATEGORY));
     }
 
     private static Path cfg() { return FabricLoader.getInstance().getConfigDir().resolve("diamondcounter.txt"); }
@@ -321,24 +320,24 @@ public class DiamondCounterClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         load();
-        toggleKey = key("toggle", GLFW.GLFW_KEY_K);
-        cycleKey = key("cycle", GLFW.GLFW_KEY_L);
-        upKey = key("up", GLFW.GLFW_KEY_UP);
-        downKey = key("down", GLFW.GLFW_KEY_DOWN);
-        leftKey = key("left", GLFW.GLFW_KEY_LEFT);
-        rightKey = key("right", GLFW.GLFW_KEY_RIGHT);
-        biggerKey = key("bigger", GLFW.GLFW_KEY_PAGE_UP);
-        smallerKey = key("smaller", GLFW.GLFW_KEY_PAGE_DOWN);
-        colorKey = key("color", GLFW.GLFW_KEY_C);
-        bgKey = key("background", GLFW.GLFW_KEY_B);
-        refreshKey = key("refresh", GLFW.GLFW_KEY_R);
-        modeKey = key("mode", GLFW.GLFW_KEY_M);
-        menuKey = key("menu", GLFW.GLFW_KEY_O);
-        barKey = key("bar", GLFW.GLFW_KEY_G);
-        percentKey = key("percent", GLFW.GLFW_KEY_P);
-        shortKey = key("short", GLFW.GLFW_KEY_N);
-        iconKey = key("icons", GLFW.GLFW_KEY_I);
-        modeLineKey = key("modeline", GLFW.GLFW_KEY_J);
+        toggleKey = key("toggle", InputConstants.KEY_K);
+        cycleKey = key("cycle", InputConstants.KEY_L);
+        upKey = key("up", InputConstants.KEY_UP);
+        downKey = key("down", InputConstants.KEY_DOWN);
+        leftKey = key("left", InputConstants.KEY_LEFT);
+        rightKey = key("right", InputConstants.KEY_RIGHT);
+        biggerKey = key("bigger", InputConstants.KEY_PAGEUP);
+        smallerKey = key("smaller", InputConstants.KEY_PAGEDOWN);
+        colorKey = key("color", InputConstants.KEY_C);
+        bgKey = key("background", InputConstants.KEY_B);
+        refreshKey = key("refresh", InputConstants.KEY_R);
+        modeKey = key("mode", InputConstants.KEY_M);
+        menuKey = key("menu", InputConstants.KEY_O);
+        barKey = key("bar", InputConstants.KEY_G);
+        percentKey = key("percent", InputConstants.KEY_P);
+        shortKey = key("short", InputConstants.KEY_N);
+        iconKey = key("icons", InputConstants.KEY_I);
+        modeLineKey = key("modeline", InputConstants.KEY_J);
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             var srv = mc.getSingleplayerServer();
@@ -406,11 +405,10 @@ public class DiamondCounterClient implements ClientModInitializer {
                     var mc = Minecraft.getInstance();
                     var font = mc.font;
                     int n = trackers.size();
-                    if (n == 0 && mc.getSingleplayerServer() == null) return;
-                    String hint = "Stats Hub: press O to add a stat";
+                    if (n == 0) return;
                     String[] texts = new String[n];
                     int iconPad = showIcons ? 20 : 0;
-                    int w = n == 0 ? font.width(hint) : 140;
+                    int w = 140;
                     for (int i = 0; i < n; i++) {
                         Tracker t = trackers.get(i);
                         long c = i < counts.length ? counts[i] : 0;
@@ -424,7 +422,7 @@ public class DiamondCounterClient implements ClientModInitializer {
                     int textDy = showIcons ? 4 : 0;
                     int barDy = showIcons ? 19 : 13;
                     int footerY = 4 + n * rowH - 3;
-                    int h = n == 0 ? 16 : footerY + (showModeLine ? 12 : 1);
+                    int h = footerY + (showModeLine ? 12 : 1);
 
                     int sw = mc.getWindow().getGuiScaledWidth(), sh = mc.getWindow().getGuiScaledHeight();
                     float sc = scalePct / 100f;
@@ -460,8 +458,7 @@ public class DiamondCounterClient implements ClientModInitializer {
                             g.fill(4, top + barDy, 4 + filled, top + barDy + 6, color);
                         }
                     }
-                    if (n == 0) g.text(font, hint, 4, 4, color, true);
-                    else if (showModeLine) g.text(font, "Mode: " + modeName(), 4, footerY, 0xFFAAAAAA, true);
+                    if (showModeLine) g.text(font, "Mode: " + modeName(), 4, footerY, 0xFFAAAAAA, true);
                     g.pose().popMatrix();
                 });
     }
