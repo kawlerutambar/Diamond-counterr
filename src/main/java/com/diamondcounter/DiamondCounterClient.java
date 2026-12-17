@@ -83,9 +83,36 @@ public class DiamondCounterClient implements ClientModInitializer {
     private static final KeyMapping.Category CATEGORY =
             KeyMapping.Category.register(Identifier.fromNamespaceAndPath("diamondcounter", "main"));
 
-    private static KeyMapping key(String name, int glfw) {
-        return KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.diamondcounter." + name, InputConstants.Type.KEYBOARD, glfw, CATEGORY));
+    /** Looks up a key code constant by name (names and values changed in 26.3). */
+    private static int kc(String... names) {
+        for (String n : names) {
+            try {
+                return InputConstants.class.getField(n).getInt(null);
+            } catch (Exception ignored) { }
+        }
+        return -1;
+    }
+
+    /** Builds a key mapping with whichever constructor this Minecraft version has. */
+    private static KeyMapping key(String name, int keycode) {
+        String id = "key.diamondcounter." + name;
+        KeyMapping km = null;
+        try { // newer versions: (name, keycode, category)
+            km = KeyMapping.class.getConstructor(String.class, int.class, KeyMapping.Category.class)
+                    .newInstance(id, keycode, CATEGORY);
+        } catch (Exception ignored) { }
+        if (km == null) {
+            for (String typeName : new String[] { "KEYBOARD", "KEYSYM" }) {
+                try { // older versions: (name, type, keycode, category)
+                    Class<?> typeClass = Class.forName("com.mojang.blaze3d.platform.InputConstants$Type");
+                    Object type = typeClass.getField(typeName).get(null);
+                    km = KeyMapping.class.getConstructor(String.class, typeClass, int.class, KeyMapping.Category.class)
+                            .newInstance(id, type, keycode, CATEGORY);
+                    break;
+                } catch (Exception ignored) { }
+            }
+        }
+        return KeyMappingHelper.registerKeyMapping(km);
     }
 
     private static Path cfg() { return FabricLoader.getInstance().getConfigDir().resolve("diamondcounter.txt"); }
@@ -320,24 +347,24 @@ public class DiamondCounterClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         load();
-        toggleKey = key("toggle", InputConstants.KEY_K);
-        cycleKey = key("cycle", InputConstants.KEY_L);
-        upKey = key("up", InputConstants.KEY_UP);
-        downKey = key("down", InputConstants.KEY_DOWN);
-        leftKey = key("left", InputConstants.KEY_LEFT);
-        rightKey = key("right", InputConstants.KEY_RIGHT);
-        biggerKey = key("bigger", InputConstants.KEY_PAGEUP);
-        smallerKey = key("smaller", InputConstants.KEY_PAGEDOWN);
-        colorKey = key("color", InputConstants.KEY_C);
-        bgKey = key("background", InputConstants.KEY_B);
-        refreshKey = key("refresh", InputConstants.KEY_R);
-        modeKey = key("mode", InputConstants.KEY_M);
-        menuKey = key("menu", InputConstants.KEY_O);
-        barKey = key("bar", InputConstants.KEY_G);
-        percentKey = key("percent", InputConstants.KEY_P);
-        shortKey = key("short", InputConstants.KEY_N);
-        iconKey = key("icons", InputConstants.KEY_I);
-        modeLineKey = key("modeline", InputConstants.KEY_J);
+        toggleKey = key("toggle", kc("KEY_K", "K"));
+        cycleKey = key("cycle", kc("KEY_L", "L"));
+        upKey = key("up", kc("KEY_UP", "UP"));
+        downKey = key("down", kc("KEY_DOWN", "DOWN"));
+        leftKey = key("left", kc("KEY_LEFT", "LEFT"));
+        rightKey = key("right", kc("KEY_RIGHT", "RIGHT"));
+        biggerKey = key("bigger", kc("KEY_PAGEUP", "KEY_PAGE_UP", "PAGEUP", "PAGE_UP"));
+        smallerKey = key("smaller", kc("KEY_PAGEDOWN", "KEY_PAGE_DOWN", "PAGEDOWN", "PAGE_DOWN"));
+        colorKey = key("color", kc("KEY_C", "C"));
+        bgKey = key("background", kc("KEY_B", "B"));
+        refreshKey = key("refresh", kc("KEY_R", "R"));
+        modeKey = key("mode", kc("KEY_M", "M"));
+        menuKey = key("menu", kc("KEY_O", "O"));
+        barKey = key("bar", kc("KEY_G", "G"));
+        percentKey = key("percent", kc("KEY_P", "P"));
+        shortKey = key("short", kc("KEY_N", "N"));
+        iconKey = key("icons", kc("KEY_I", "I"));
+        modeLineKey = key("modeline", kc("KEY_J", "J"));
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             var srv = mc.getSingleplayerServer();
